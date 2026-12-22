@@ -25,15 +25,10 @@ var JOURNEY_PLANNER = "https://api.entur.io/journey-planner/v3/graphql";
 var GEOCODER = "https://api.entur.io/geocoder/v3"; // v1/v2 deprecated since 12 June 2026
 var REQUEST_TIMEOUT = 10000; // ms; the watch gives up after 15 s
 
-// Where "Nearby" looks. "gps" is the phone's position; the others are fixed
-// points for testing (the emulator has no real position).
-var LOCATIONS = [
-  { id: "gps" },
-  { id: "oslo", lat: 59.9110, lon: 10.7528 },
-  { id: "trondheim", lat: 63.4363, lon: 10.3990 },
-  { id: "bergen", lat: 60.3902, lon: 5.3335 }
-];
-exports.LOCATION_IDS = LOCATIONS.map(function (l) { return l.id; });
+// Developer aid: the emulator's GPS position is outside Norway, so to test
+// "Nearby" there, set a fixed position here, e.g. { lat: 59.9134, lon: 10.7433 }
+// (Stortinget). Must be null in anything you commit or publish.
+var DEBUG_POSITION = null;
 
 var ERRORS = ["outside", "location", "network", "timeout", "entur", "station"];
 exports.ERRORS = ERRORS;
@@ -154,9 +149,9 @@ exports.getStation = function (id) {
 // ---------------------------------------------------------------------------
 // Nearby
 
-function position(locationId) {
-  var fixed = LOCATIONS.filter(function (l) { return l.id === locationId && l.lat; })[0];
-  if (fixed) return Promise.resolve({ lat: fixed.lat, lon: fixed.lon });
+// The phone's position (GPS)
+function position() {
+  if (DEBUG_POSITION) return Promise.resolve(DEBUG_POSITION);
   if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.reject(fail("location"));
   return new Promise(function (resolve, reject) {
     navigator.geolocation.getCurrentPosition(function (pos) {
@@ -169,7 +164,7 @@ function position(locationId) {
 }
 
 // The closest stations, nearest first.
-//   opts: { location, radius (m), count, modes (enabled groups, see MODE_GROUPS) }
+//   opts: { radius (m), count, modes (enabled groups, see MODE_GROUPS) }
 // With modes switched off, only stations served by an enabled mode are listed.
 exports.getNearby = function (opts) {
   var modes = enturModes(opts.modes);
@@ -180,7 +175,7 @@ exports.getNearby = function (opts) {
     "    edges { node { distance place { ... on StopPlace { id name transportMode } } } }" +
     "  }" +
     "}";
-  return position(opts.location).then(function (here) {
+  return position().then(function (here) {
     // maximumResults counts quays, not stations, so ask for plenty and trim.
     return graphql(query, { lat: here.lat, lon: here.lon, radius: opts.radius, count: 100, modes: modes });
   }).then(function (data) {

@@ -40,8 +40,9 @@ Open the settings page in the emulator with `pebble emu-app-config --emulator em
 It picks favourites, the language (English, Bokmål or Nynorsk), the text size on the watch, and what is shown: transport
 types, number of departures, repeat and minimum-time filters, and the Nearby
 location, radius and number of stations.
-The emulator's GPS position is outside Norway, so pick a test location there for
-"Nearby stations".
+The emulator's GPS position is outside Norway, so "Nearby stations" shows an
+error there; to test it, temporarily set `DEBUG_POSITION` in `src/pkjs/data.js`
+(and set it back to `null` before committing).
 
 ## Data and identification
 

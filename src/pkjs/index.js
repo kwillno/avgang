@@ -21,11 +21,9 @@ var data = require("./data");
 
 var FAVORITES_KEY = "favorites";
 var SETTINGS_KEY = "settings";
-var OLD_LOCATION_KEY = "location"; // before settings were one object
+// New users start with one example favourite; they pick their own in Settings.
 var DEFAULT_FAVORITES = [
-  { id: "NSR:StopPlace:59872", name: "Oslo S", city: "Oslo", modes: ["train", "bus"] },
-  { id: "NSR:StopPlace:58366", name: "Jernbanetorget", city: "Oslo", modes: ["metro", "tram", "bus"] },
-  { id: "NSR:StopPlace:58381", name: "Majorstuen", city: "Oslo", modes: ["metro", "tram", "bus"] }
+  { id: "NSR:StopPlace:4029", name: "Stortinget", city: "Oslo", modes: ["metro"] }
 ];
 
 // Alloy's Message class sends this key when it starts and stays suspended
@@ -44,7 +42,6 @@ var SETTINGS = {
   repeat: { choices: [0, 10, 15, 30], fallback: 15 },               // minutes; 0 = show repeats
   minTime: { choices: [0, 2, 5, 10], fallback: 0 },                 // hide departures sooner than this (min)
   // Nearby stations
-  location: { choices: data.LOCATION_IDS, fallback: "gps" },
   radius: { choices: [500, 1000, 2000, 5000], fallback: 2000 },     // metres
   nearbyCount: { choices: [4, 6, 8, 10], fallback: 6 }
 };
@@ -69,8 +66,6 @@ function validSetting(key, value) {
 function loadSettings() {
   var stored = {};
   try { stored = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) {}
-  if (stored.location === undefined && localStorage.getItem(OLD_LOCATION_KEY))
-    stored.location = localStorage.getItem(OLD_LOCATION_KEY);
   var settings = {};
   Object.keys(SETTINGS).forEach(function (key) {
     settings[key] = validSetting(key, stored[key]) ? stored[key] : SETTINGS[key].fallback;
@@ -289,7 +284,7 @@ var commands = {
   },
   nearby: function () {
     var s = loadSettings();
-    return data.getNearby({ location: s.location, radius: s.radius, count: s.nearbyCount, modes: s.modes })
+    return data.getNearby({ radius: s.radius, count: s.nearbyCount, modes: s.modes })
       .then(function (list) {
         return list.map(function (n) { n.modes = modeText(n.modes); return n; });
       });

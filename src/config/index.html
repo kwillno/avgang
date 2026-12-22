@@ -75,7 +75,6 @@
 
 <h2 data-t="nearby"></h2>
 <div class="card">
-  <div class="setting"><label for="location" data-t="locationLabel"></label><select id="location" data-setting="location" disabled></select></div>
   <div class="setting"><label for="radius" data-t="radiusLabel"></label><select id="radius" data-setting="radius" disabled></select></div>
   <div class="setting"><label for="nearbyCount" data-t="nearbyCountLabel"></label><select id="nearbyCount" data-setting="nearbyCount" disabled></select></div>
 </div>
@@ -105,13 +104,12 @@
       countLabel: "Number of departures", repeatLabel: "Show each line once within",
       minTimeLabel: "Hide departures leaving within",
       departuresHint: "\"Auto\" lists one departure per line at the station (5 to 12). Hiding departures that leave very soon helps if you need time to walk to the stop.",
-      nearby: "Nearby stations", locationLabel: "Location", radiusLabel: "Search radius",
+      nearby: "Nearby stations", radiusLabel: "Search radius",
       nearbyCountLabel: "Number of stations",
-      nearbyHint: "Test locations are for trying the app without being there, e.g. in the emulator. Stations are only listed if one of the transport types above stops there.",
+      nearbyHint: "Uses your phone's location (GPS), which is sent only to Entur to find stations. Stations are only listed if one of the transport types above stops there.",
       auto: "Auto", off: "Off", minutes: function (n) { return n + " min"; },
       stations: function (n) { return n + " stations"; }, departuresN: function (n) { return n; },
       metres: function (m) { return m < 1000 ? m + " m" : (m / 1000) + " km"; },
-      locations: { gps: "My location (GPS)", oslo: "Test: Oslo S", trondheim: "Test: Trondheim S", bergen: "Test: Bergen stasjon" },
       modes: { train: "Train", metro: "Metro", tram: "Tram", bus: "Bus", ferry: "Ferry", other: "Other",
         funicular: "Funicular", cableway: "Cable car", air: "Plane" },
       atLeastOneMode: "Keep at least one transport type.",
@@ -135,13 +133,12 @@
       countLabel: "Antall avganger", repeatLabel: "Vis hver linje én gang innen",
       minTimeLabel: "Skjul avganger som går innen",
       departuresHint: "«Auto» viser én avgang per linje som går fra stasjonen (5 til 12). Å skjule avganger som går om svært kort tid hjelper hvis du trenger tid til å gå til holdeplassen.",
-      nearby: "I nærheten", locationLabel: "Posisjon", radiusLabel: "Søkeradius",
+      nearby: "I nærheten", radiusLabel: "Søkeradius",
       nearbyCountLabel: "Antall stasjoner",
-      nearbyHint: "Testposisjoner er for å prøve appen uten å være der, f.eks. i emulatoren. Stasjoner vises bare hvis et av transportmidlene over stopper der.",
+      nearbyHint: "Bruker telefonens posisjon (GPS), som bare sendes til Entur for å finne stasjoner. Stasjoner vises bare hvis et av transportmidlene over stopper der.",
       auto: "Auto", off: "Av", minutes: function (n) { return n + " min"; },
       stations: function (n) { return n + " stasjoner"; }, departuresN: function (n) { return n; },
       metres: function (m) { return m < 1000 ? m + " m" : String(m / 1000).replace(".", ",") + " km"; },
-      locations: { gps: "Min posisjon (GPS)", oslo: "Test: Oslo S", trondheim: "Test: Trondheim S", bergen: "Test: Bergen stasjon" },
       modes: { train: "Tog", metro: "T-bane", tram: "Trikk", bus: "Buss", ferry: "Båt", other: "Annet",
         funicular: "Kabelbane", cableway: "Taubane", air: "Fly" },
       atLeastOneMode: "Behold minst ett transportmiddel.",
@@ -165,13 +162,12 @@
       countLabel: "Tal på avgangar", repeatLabel: "Vis kvar linje éin gong innan",
       minTimeLabel: "Skjul avgangar som går innan",
       departuresHint: "«Auto» viser éin avgang per linje som går frå stasjonen (5 til 12). Å skjule avgangar som går om svært kort tid, hjelper viss du treng tid til å gå til haldeplassen.",
-      nearby: "I nærleiken", locationLabel: "Posisjon", radiusLabel: "Søkjeradius",
+      nearby: "I nærleiken", radiusLabel: "Søkjeradius",
       nearbyCountLabel: "Tal på stasjonar",
-      nearbyHint: "Testposisjonar er for å prøve appen utan å vere der, t.d. i emulatoren. Stasjonar blir berre viste viss eitt av transportmidla over stoppar der.",
+      nearbyHint: "Brukar posisjonen til telefonen (GPS), som berre blir send til Entur for å finne stasjonar. Stasjonar blir berre viste viss eitt av transportmidla over stoppar der.",
       auto: "Auto", off: "Av", minutes: function (n) { return n + " min"; },
       stations: function (n) { return n + " stasjonar"; }, departuresN: function (n) { return n; },
       metres: function (m) { return m < 1000 ? m + " m" : String(m / 1000).replace(".", ",") + " km"; },
-      locations: { gps: "Min posisjon (GPS)", oslo: "Test: Oslo S", trondheim: "Test: Trondheim S", bergen: "Test: Bergen stasjon" },
       modes: { train: "Tog", metro: "T-bane", tram: "Trikk", bus: "Buss", ferry: "Båt", other: "Anna",
         funicular: "Kabelbane", cableway: "Taubane", air: "Fly" },
       atLeastOneMode: "Behald minst eitt transportmiddel.",
@@ -190,7 +186,6 @@
     count: ["auto", 5, 8, 12],
     repeat: [0, 10, 15, 30],
     minTime: [0, 2, 5, 10],
-    location: ["gps", "oslo", "trondheim", "bergen"],
     radius: [500, 1000, 2000, 5000],
     nearbyCount: [4, 6, 8, 10]
   };
@@ -204,7 +199,6 @@
       case "count": return value === "auto" ? t.auto : t.departuresN(value);
       case "repeat": return value === 0 ? t.off : t.minutes(value);
       case "minTime": return value === 0 ? t.off : t.minutes(value);
-      case "location": return t.locations[value] || value;
       case "radius": return t.metres(value);
       case "nearbyCount": return t.stations(value);
     }
