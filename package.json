@@ -1,0 +1,42 @@
+{
+  "name": "avgang",
+  "author": "Kristian Willassen",
+  "version": "1.0.0",
+  "description": "Real-time departures from your favourite and nearby public-transport stations across Norway: train, metro, tram, bus and ferry, with line colours and brands. Choose transport types, how many departures and stations to show, and English or Norwegian. Unofficial; travel data from Entur (NLOD).",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Avgang",
+    "uuid": "69fc66d6-fa74-4dc3-865f-e1661e22b4fa",
+    "projectType": "moddable",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "messageKeys": [
+      "COMMAND",
+      "ARG",
+      "DATA",
+      "ERROR"
+    ],
+    "resources": {
+      "media": []
+    },
+    "usesPermissions": [
+      "Internet"
+    ],
+    "capabilities": [
+      "location",
+      "configurable"
+    ],
+    "configPage": "src/config/index.html"
+  }
+}

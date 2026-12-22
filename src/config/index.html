@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avgang</title>
+<style>
+  :root {
+    --bg: #f4f4f6; --card: #fff; --text: #16161a; --muted: #6b6b76;
+    --line: #e3e3e8; --accent: #0b5cad; --danger: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111114; --card: #1d1d22; --text: #f2f2f5; --muted: #9a9aa6; --line: #2c2c33; --accent: #6aa8ff; --danger: #ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 -apple-system, system-ui, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 20px 16px 8px; }
+  h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 24px 16px 8px; }
+  .card { background: var(--card); margin: 0 12px; border-radius: 12px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); min-height: 52px; }
+  .row:first-child { border-top: 0; }
+  .name { flex: 1; min-width: 0; }
+  .name b { display: block; font-weight: 600; }
+  .name small { color: var(--muted); }
+  button { font: inherit; border: 0; background: none; color: var(--accent); padding: 8px; border-radius: 8px; min-width: 40px; cursor: pointer; }
+  button:disabled { opacity: .3; }
+  button.remove { color: var(--danger); }
+  .empty { padding: 16px 12px; color: var(--muted); }
+  input[type=search] { width: calc(100% - 24px); margin: 0 12px 8px; padding: 10px 12px; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
+  .setting { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); min-height: 52px; }
+  .setting:first-child { border-top: 0; }
+  .setting label { flex: 1; }
+  .setting select { max-width: 55%; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+  .modes { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+  .modes label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none; }
+  .modes label.on { border-color: var(--accent); color: var(--accent); }
+  .modes input { margin: 0; accent-color: var(--accent); }
+  .modes-title { padding: 12px 12px 0; }
+  .hint { margin: 6px 16px 0; color: var(--muted); font-size: 13px; }
+  .about { margin: 28px 16px 12px; }
+  .about a { color: var(--accent); }
+  #status { position: sticky; bottom: 0; text-align: center; padding: 10px; font-size: 14px; color: var(--muted); background: var(--bg); min-height: 1em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Avgang</h1>
+  <p data-t="intro"></p>
+</header>
+
+<h2 data-t="language"></h2>
+<div class="card">
+  <div class="setting"><label for="lang" data-t="languageLabel"></label><select id="lang" data-setting="lang" disabled></select></div>
+</div>
+
+<h2 data-t="favorites"></h2>
+<div class="card" id="favorites"></div>
+
+<h2 data-t="addStation"></h2>
+<input type="search" id="search" autocomplete="off">
+<div class="card" id="all"></div>
+
+<h2 data-t="departures"></h2>
+<div class="card">
+  <div class="modes-title" data-t="modesLabel"></div>
+  <div class="modes" id="modes"></div>
+  <div class="setting"><label for="count" data-t="countLabel"></label><select id="count" data-setting="count" disabled></select></div>
+  <div class="setting"><label for="repeat" data-t="repeatLabel"></label><select id="repeat" data-setting="repeat" disabled></select></div>
+  <div class="setting"><label for="minTime" data-t="minTimeLabel"></label><select id="minTime" data-setting="minTime" disabled></select></div>
+</div>
+<p class="hint" data-t="departuresHint"></p>
+
+<h2 data-t="nearby"></h2>
+<div class="card">
+  <div class="setting"><label for="location" data-t="locationLabel"></label><select id="location" data-setting="location" disabled></select></div>
+  <div class="setting"><label for="radius" data-t="radiusLabel"></label><select id="radius" data-setting="radius" disabled></select></div>
+  <div class="setting"><label for="nearbyCount" data-t="nearbyCountLabel"></label><select id="nearbyCount" data-setting="nearbyCount" disabled></select></div>
+</div>
+<p class="hint" data-t="nearbyHint"></p>
+
+<p class="hint about" id="about"></p>
+
+<div id="status"></div>
+
+<script>
+(function () {
+  // -------------------------------------------------------------------------
+  // Texts
+
+  var TEXT = {
+    en: {
+      intro: "Pick what your watch shows. Changes are saved straight away.",
+      language: "Language", languageLabel: "Language on the watch and here",
+      favorites: "Favourites", addStation: "Add a station",
+      searchPlaceholder: "Search stations, e.g. Nationaltheatret",
+      noFavorites: "No favourites yet. Search for a station below.",
+      typeToSearch: "Type a station name to search.", searching: "Searching…",
+      noMatches: "No matching stations.", allFavorites: "All matches are favourites.",
+      searchFailed: "Search failed: ", add: "Add", moveUp: "Move up", moveDown: "Move down", remove: "Remove",
+      departures: "Departures", modesLabel: "Transport types",
+      countLabel: "Number of departures", repeatLabel: "Show each line once within",
+      minTimeLabel: "Hide departures leaving within",
+      departuresHint: "\"Auto\" lists one departure per line at the station (5 to 12). Hiding departures that leave very soon helps if you need time to walk to the stop.",
+      nearby: "Nearby stations", locationLabel: "Location", radiusLabel: "Search radius",
+      nearbyCountLabel: "Number of stations",
+      nearbyHint: "Test locations are for trying the app without being there, e.g. in the emulator. Stations are only listed if one of the transport types above stops there.",
+      auto: "Auto", off: "Off", minutes: function (n) { return n + " min"; },
+      stations: function (n) { return n + " stations"; }, departuresN: function (n) { return n; },
+      metres: function (m) { return m < 1000 ? m + " m" : (m / 1000) + " km"; },
+      locations: { gps: "My location (GPS)", oslo: "Test: Oslo S", trondheim: "Test: Trondheim S", bergen: "Test: Bergen stasjon" },
+      modes: { train: "Train", metro: "Metro", tram: "Tram", bus: "Bus", ferry: "Ferry", other: "Other",
+        funicular: "Funicular", cableway: "Cable car", air: "Plane" },
+      atLeastOneMode: "Keep at least one transport type.",
+      saving: "Saving…", saved: "Saved — your watch is updated", savedNearby: "Saved — applies next time you open it on the watch",
+      couldntSave: "Couldn't save: ", noReply: "no reply",
+      loadFailed: "Couldn't load settings. Open the app on your watch and try again.",
+      openFromPebble: "Open this page from the Pebble app.",
+      about: "Avgang is an unofficial app by Kristian Willassen and is not made by or affiliated with Entur. Travel data from <a href=\"https://entur.no\">Entur</a>, licensed under the <a href=\"https://data.norge.no/nlod/en\">Norwegian Licence for Open Government Data (NLOD)</a>."
+    },
+    nb: {
+      intro: "Velg hva klokken viser. Endringer lagres med en gang.",
+      language: "Språk", languageLabel: "Språk på klokken og her",
+      favorites: "Favoritter", addStation: "Legg til stasjon",
+      searchPlaceholder: "Søk etter stasjon, f.eks. Nationaltheatret",
+      noFavorites: "Ingen favoritter ennå. Søk etter en stasjon nedenfor.",
+      typeToSearch: "Skriv navnet på en stasjon for å søke.", searching: "Søker…",
+      noMatches: "Fant ingen stasjoner.", allFavorites: "Alle treffene er favoritter.",
+      searchFailed: "Søket feilet: ", add: "Legg til", moveUp: "Flytt opp", moveDown: "Flytt ned", remove: "Fjern",
+      departures: "Avganger", modesLabel: "Transportmidler",
+      countLabel: "Antall avganger", repeatLabel: "Vis hver linje én gang innen",
+      minTimeLabel: "Skjul avganger som går innen",
+      departuresHint: "«Auto» viser én avgang per linje som går fra stasjonen (5 til 12). Å skjule avganger som går om svært kort tid hjelper hvis du trenger tid til å gå til holdeplassen.",
+      nearby: "I nærheten", locationLabel: "Posisjon", radiusLabel: "Søkeradius",
+      nearbyCountLabel: "Antall stasjoner",
+      nearbyHint: "Testposisjoner er for å prøve appen uten å være der, f.eks. i emulatoren. Stasjoner vises bare hvis et av transportmidlene over stopper der.",
+      auto: "Auto", off: "Av", minutes: function (n) { return n + " min"; },
+      stations: function (n) { return n + " stasjoner"; }, departuresN: function (n) { return n; },
+      metres: function (m) { return m < 1000 ? m + " m" : String(m / 1000).replace(".", ",") + " km"; },
+      locations: { gps: "Min posisjon (GPS)", oslo: "Test: Oslo S", trondheim: "Test: Trondheim S", bergen: "Test: Bergen stasjon" },
+      modes: { train: "Tog", metro: "T-bane", tram: "Trikk", bus: "Buss", ferry: "Båt", other: "Annet",
+        funicular: "Kabelbane", cableway: "Taubane", air: "Fly" },
+      atLeastOneMode: "Behold minst ett transportmiddel.",
+      saving: "Lagrer…", saved: "Lagret – klokken er oppdatert", savedNearby: "Lagret – gjelder neste gang du åpner det på klokken",
+      couldntSave: "Kunne ikke lagre: ", noReply: "intet svar",
+      loadFailed: "Kunne ikke laste innstillingene. Åpne appen på klokken og prøv igjen.",
+      openFromPebble: "Åpne denne siden fra Pebble-appen.",
+      about: "Avgang er en uoffisiell app laget av Kristian Willassen, og er ikke laget av eller tilknyttet Entur. Reisedata fra <a href=\"https://entur.no\">Entur</a>, lisensiert under <a href=\"https://data.norge.no/nlod/no\">Norsk lisens for offentlige data (NLOD)</a>."
+    }
+  };
+
+  // The choices for each setting; the phone checks them again (src/pkjs/index.js).
+  var CHOICES = {
+    lang: ["en", "nb"],
+    count: ["auto", 5, 8, 12],
+    repeat: [0, 10, 15, 30],
+    minTime: [0, 2, 5, 10],
+    location: ["gps", "oslo", "trondheim", "bergen"],
+    radius: [500, 1000, 2000, 5000],
+    nearbyCount: [4, 6, 8, 10]
+  };
+  var MODE_GROUPS = ["train", "metro", "tram", "bus", "ferry", "other"];
+
+  function choiceLabel(key, value) {
+    var t = T();
+    switch (key) {
+      case "lang": return value === "nb" ? "Norsk" : "English";
+      case "count": return value === "auto" ? t.auto : t.departuresN(value);
+      case "repeat": return value === 0 ? t.off : t.minutes(value);
+      case "minTime": return value === 0 ? t.off : t.minutes(value);
+      case "location": return t.locations[value] || value;
+      case "radius": return t.metres(value);
+      case "nearbyCount": return t.stations(value);
+    }
+    return String(value);
+  }
+
+  // -------------------------------------------------------------------------
+  // State
+
+  var favorites = [];  // [{ id, name, city, modes: [mode keys] }], in display order
+  var results = [];    // search results, same shape
+  var searched = "";   // the text the results are for
+  var settings = null; // from the phone; null until loaded
+  var started = false;
+  var searchTimer = null;
+
+  var favEl = document.getElementById("favorites");
+  var allEl = document.getElementById("all");
+  var searchEl = document.getElementById("search");
+  var statusEl = document.getElementById("status");
+  var modesEl = document.getElementById("modes");
+
+  function T() {
+    return TEXT[(settings && settings.lang) || (/^(nb|nn|no)\b/i.test(navigator.language || "") ? "nb" : "en")];
+  }
+
+  function status(text) { statusEl.textContent = text || ""; }
+
+  function el(tag, props, children) {
+    var node = document.createElement(tag);
+    for (var k in props) node[k] = props[k];
+    (children || []).forEach(function (c) { node.appendChild(c); });
+    return node;
+  }
+
+  function empty(parent, text) {
+    parent.innerHTML = "";
+    parent.appendChild(el("div", { className: "empty", textContent: text }));
+  }
+
+  function modeText(keys) {
+    var names = T().modes;
+    return (keys || []).map(function (k) { return names[k] || k; }).join(" · ");
+  }
+
+  function label(s) {
+    return el("div", { className: "name" }, [
+      el("b", { textContent: s.name }),
+      el("small", { textContent: [s.city, modeText(s.modes)].filter(Boolean).join(" · ") })
+    ]);
+  }
+
+  function isFavorite(id) {
+    return favorites.some(function (f) { return f.id === id; });
+  }
+
+  // -------------------------------------------------------------------------
+  // Rendering
+
+  function renderTexts() {
+    var t = T();
+    document.documentElement.lang = settings && settings.lang === "nb" ? "nb" : "en";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (node) {
+      node.textContent = t[node.getAttribute("data-t")];
+    });
+    searchEl.placeholder = t.searchPlaceholder;
+    document.getElementById("about").innerHTML = t.about;
+  }
+
+  function renderFavorites() {
+    var t = T();
+    if (!settings) return;
+    if (!favorites.length) return empty(favEl, t.noFavorites);
+    favEl.innerHTML = "";
+    favorites.forEach(function (s, i) {
+      favEl.appendChild(el("div", { className: "row" }, [
+        label(s),
+        el("button", { textContent: "↑", title: t.moveUp, disabled: i === 0, onclick: function () { move(i, -1); } }),
+        el("button", { textContent: "↓", title: t.moveDown, disabled: i === favorites.length - 1, onclick: function () { move(i, 1); } }),
+        el("button", { className: "remove", textContent: "✕", title: t.remove, onclick: function () { remove(i); } })
+      ]));
+    });
+  }
+
+  function renderResults() {
+    var t = T();
+    if (!searchEl.value.trim()) return empty(allEl, t.typeToSearch);
+    if (searched !== searchEl.value.trim()) return empty(allEl, t.searching);
+    var rest = results.filter(function (s) { return !isFavorite(s.id); });
+    if (!rest.length) return empty(allEl, results.length ? t.allFavorites : t.noMatches);
+    allEl.innerHTML = "";
+    rest.forEach(function (s) {
+      allEl.appendChild(el("div", { className: "row" }, [
+        label(s),
+        el("button", { textContent: t.add, onclick: function () { add(s); } })
+      ]));
+    });
+  }
+
+  function renderSettings() {
+    if (!settings) return;
+    Array.prototype.forEach.call(document.querySelectorAll("select[data-setting]"), function (select) {
+      var key = select.getAttribute("data-setting");
+      select.innerHTML = "";
+      CHOICES[key].forEach(function (value, i) {
+        select.appendChild(el("option", { value: String(i), textContent: choiceLabel(key, value), selected: value === settings[key] }));
+      });
+      select.disabled = false;
+    });
+    var names = T().modes;
+    modesEl.innerHTML = "";
+    MODE_GROUPS.forEach(function (group) {
+      var on = settings.modes.indexOf(group) >= 0;
+      var box = el("input", { type: "checkbox", checked: on, onchange: function () { toggleMode(group, box); } });
+      modesEl.appendChild(el("label", { className: on ? "on" : "" }, [box, document.createTextNode(names[group])]));
+    });
+  }
+
+  function render() { renderTexts(); renderFavorites(); renderResults(); renderSettings(); }
+
+  // -------------------------------------------------------------------------
+  // Changes
+
+  function search() {
+    var text = searchEl.value.trim();
+    clearTimeout(searchTimer);
+    renderResults();
+    if (!text) return;
+    searchTimer = setTimeout(function () {
+      Pebble.sendMessage("pkjs", { type: "search", text: text }).then(function (r) {
+        if (text !== searchEl.value.trim()) return; // typed on since
+        if (!r || r.error) return empty(allEl, T().searchFailed + ((r && r.error) || T().noReply));
+        results = r.stations;
+        searched = text;
+        renderResults();
+      });
+    }, 300);
+  }
+
+  function saveFavorites() {
+    renderFavorites();
+    renderResults();
+    status(T().saving);
+    Pebble.sendMessage("pkjs", { type: "setFavorites", favorites: favorites }).then(function (r) {
+      status(r && r.ok ? T().saved : T().couldntSave + ((r && r.error) || T().noReply));
+    });
+  }
+
+  function saveSetting(key, value) {
+    var changes = {};
+    changes[key] = value;
+    status(T().saving);
+    Pebble.sendMessage("pkjs", { type: "setSettings", settings: changes }).then(function (r) {
+      if (!r || !r.ok) return status(T().couldntSave + ((r && r.error) || T().noReply));
+      settings = r.settings;
+      render();
+      status(key === "lang" ? T().saved : T().savedNearby);
+    });
+  }
+
+  function toggleMode(group, box) {
+    var modes = settings.modes.filter(function (g) { return g !== group; });
+    if (box.checked) modes = MODE_GROUPS.filter(function (g) { return g === group || modes.indexOf(g) >= 0; });
+    if (!modes.length) {
+      box.checked = true;
+      return status(T().atLeastOneMode);
+    }
+    saveSetting("modes", modes);
+  }
+
+  function add(s) { favorites.push(s); saveFavorites(); }
+  function remove(i) { favorites.splice(i, 1); saveFavorites(); }
+  function move(i, d) {
+    var t = favorites[i]; favorites[i] = favorites[i + d]; favorites[i + d] = t;
+    saveFavorites();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("select[data-setting]"), function (select) {
+    select.addEventListener("change", function () {
+      var key = select.getAttribute("data-setting");
+      saveSetting(key, CHOICES[key][Number(select.value)]);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Start
+
+  function start() {
+    if (started) return;
+    started = true;
+    Pebble.sendMessage("pkjs", { type: "get" }).then(function (r) {
+      if (!r || r.error || !r.settings) return empty(favEl, T().loadFailed);
+      favorites = r.favorites;
+      settings = r.settings;
+      render();
+    });
+  }
+
+  searchEl.addEventListener("input", search);
+  renderTexts();
+  renderResults();
+
+  if (typeof Pebble === "undefined" || !Pebble.sendMessage)
+    return empty(favEl, T().openFromPebble);
+  // Wait for the app's phone JS to report ready before talking to it.
+  Pebble.addEventListener("ready", function (e) { if (e.target === "pkjs") start(); });
+  if (Pebble.readyTargets && Pebble.readyTargets().indexOf("pkjs") >= 0) start();
+  setTimeout(start, 2000); // fallback if no ready event arrives
+})();
+</script>
+</body>
+</html>
