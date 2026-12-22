@@ -6,7 +6,8 @@
 //                  { COMMAND, ARG?, ERROR }  ERROR is a message for the user
 //
 // Commands:
-//   config                  → { lang }                 "en" or "nb"
+//   config                  → { lang, scale }          lang: "en", "nb" (bokmål) or "nn" (nynorsk);
+//                                                      scale (text size): "small", "normal" or "large"
 //   favorites               → [{ id, name, modes }]    modes as text, e.g. "Metro · Bus"
 //   nearby                  → [{ id, name, modes, dist }]
 //   departures  ARG=stopId  → [{ line, dest, plat, mode, t, c, rt, brand, col?, tcol? }]
@@ -35,7 +36,8 @@ var READY_MESSAGE = 15025;
 // Settings (picked in the settings page). Each value must be one of `choices`.
 
 var SETTINGS = {
-  lang: { choices: ["en", "nb"], fallback: defaultLanguage() },
+  lang: { choices: ["en", "nb", "nn"], fallback: defaultLanguage() },
+  scale: { choices: ["small", "normal", "large"], fallback: "normal" }, // text size on the watch
   // Departures
   modes: { list: data.MODE_GROUPS, fallback: data.MODE_GROUPS },  // enabled transport types
   count: { choices: ["auto", 5, 8, 12], fallback: "auto" },         // auto: one per line, 5–12
@@ -52,7 +54,8 @@ var MIN_AUTO_DEPARTURES = 5;
 
 function defaultLanguage() {
   var lang = (typeof navigator !== "undefined" && navigator.language) || "";
-  return /^(nb|nn|no)\b/i.test(lang) ? "nb" : "en";
+  if (/^nn\b/i.test(lang)) return "nn";
+  return /^(nb|no)\b/i.test(lang) ? "nb" : "en";
 }
 
 function validSetting(key, value) {
@@ -104,6 +107,13 @@ var TEXT = {
     errors: { outside: "Du er utenfor Norge", location: "Finner ikke posisjonen",
       network: "Ingen forbindelse", timeout: "Entur svarer ikke", entur: "Feil fra Entur",
       station: "Ukjent stasjon", unknown: "Noe gikk galt" }
+  },
+  nn: {
+    modes: { train: "Tog", metro: "T-bane", tram: "Trikk", bus: "Buss", ferry: "Båt",
+      funicular: "Kabelbane", cableway: "Taubane", air: "Fly" },
+    errors: { outside: "Du er utanfor Noreg", location: "Finn ikkje posisjonen",
+      network: "Inga tilkopling", timeout: "Entur svarar ikkje", entur: "Feil frå Entur",
+      station: "Ukjend stasjon", unknown: "Noko gjekk gale" }
   }
 };
 
@@ -271,7 +281,8 @@ function pickDepartures(all, settings) {
 
 var commands = {
   config: function () {
-    return { lang: loadSettings().lang };
+    var s = loadSettings();
+    return { lang: s.lang, scale: s.scale };
   },
   favorites: function () {
     return getFavorites().then(favoritesForWatch);
@@ -349,9 +360,10 @@ Pebble.addEventListener("configmessage", function (e) {
     e.respond({ ok: true });
   } else if (msg.type === "setSettings" && msg.settings) {
     var changed = saveSettings(msg.settings);
-    if (changed.indexOf("lang") >= 0) {
-      // The watch's own texts and the favourites' mode names change language
+    if (changed.indexOf("lang") >= 0 || changed.indexOf("scale") >= 0)
       send({ COMMAND: "config", DATA: JSON.stringify(commands.config()) });
+    if (changed.indexOf("lang") >= 0) {
+      // The favourites' mode names change language too
       getFavorites().then(function (list) {
         send({ COMMAND: "favorites", DATA: JSON.stringify(favoritesForWatch(list)) });
       });

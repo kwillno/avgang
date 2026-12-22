@@ -120,7 +120,7 @@ function graphql(query, variables) {
 // ---------------------------------------------------------------------------
 // Stations
 
-// Search for stations by name (settings page). lang: "en" or "nb"
+// Search for stations by name (settings page). lang: "en", "nb" or "nn"
 exports.searchStations = function (text, lang) {
   text = String(text || "").trim();
   if (!text) return Promise.resolve([]);

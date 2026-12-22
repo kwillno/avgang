@@ -53,6 +53,7 @@
 <h2 data-t="language"></h2>
 <div class="card">
   <div class="setting"><label for="lang" data-t="languageLabel"></label><select id="lang" data-setting="lang" disabled></select></div>
+  <div class="setting"><label for="scale" data-t="scaleLabel"></label><select id="scale" data-setting="scale" disabled></select></div>
 </div>
 
 <h2 data-t="favorites"></h2>
@@ -92,7 +93,8 @@
   var TEXT = {
     en: {
       intro: "Pick what your watch shows. Changes are saved straight away.",
-      language: "Language", languageLabel: "Language on the watch and here",
+      language: "Language and text size", languageLabel: "Language on the watch and here",
+      scaleLabel: "Text size on the watch", scales: { small: "Small", normal: "Normal", large: "Large" },
       favorites: "Favourites", addStation: "Add a station",
       searchPlaceholder: "Search stations, e.g. Nationaltheatret",
       noFavorites: "No favourites yet. Search for a station below.",
@@ -121,7 +123,8 @@
     },
     nb: {
       intro: "Velg hva klokken viser. Endringer lagres med en gang.",
-      language: "Språk", languageLabel: "Språk på klokken og her",
+      language: "Språk og tekststørrelse", languageLabel: "Språk på klokken og her",
+      scaleLabel: "Tekststørrelse på klokken", scales: { small: "Liten", normal: "Normal", large: "Stor" },
       favorites: "Favoritter", addStation: "Legg til stasjon",
       searchPlaceholder: "Søk etter stasjon, f.eks. Nationaltheatret",
       noFavorites: "Ingen favoritter ennå. Søk etter en stasjon nedenfor.",
@@ -147,12 +150,43 @@
       loadFailed: "Kunne ikke laste innstillingene. Åpne appen på klokken og prøv igjen.",
       openFromPebble: "Åpne denne siden fra Pebble-appen.",
       about: "Avgang er en uoffisiell app laget av Kristian Willassen, og er ikke laget av eller tilknyttet Entur. Reisedata fra <a href=\"https://entur.no\">Entur</a>, lisensiert under <a href=\"https://data.norge.no/nlod/no\">Norsk lisens for offentlige data (NLOD)</a>."
+    },
+    nn: {
+      intro: "Vel kva klokka viser. Endringar blir lagra med ein gong.",
+      language: "Språk og tekststorleik", languageLabel: "Språk på klokka og her",
+      scaleLabel: "Tekststorleik på klokka", scales: { small: "Liten", normal: "Normal", large: "Stor" },
+      favorites: "Favorittar", addStation: "Legg til stasjon",
+      searchPlaceholder: "Søk etter stasjon, t.d. Nationaltheatret",
+      noFavorites: "Ingen favorittar enno. Søk etter ein stasjon nedanfor.",
+      typeToSearch: "Skriv namnet på ein stasjon for å søkje.", searching: "Søkjer…",
+      noMatches: "Fann ingen stasjonar.", allFavorites: "Alle treffa er favorittar.",
+      searchFailed: "Søket feila: ", add: "Legg til", moveUp: "Flytt opp", moveDown: "Flytt ned", remove: "Fjern",
+      departures: "Avgangar", modesLabel: "Transportmiddel",
+      countLabel: "Tal på avgangar", repeatLabel: "Vis kvar linje éin gong innan",
+      minTimeLabel: "Skjul avgangar som går innan",
+      departuresHint: "«Auto» viser éin avgang per linje som går frå stasjonen (5 til 12). Å skjule avgangar som går om svært kort tid, hjelper viss du treng tid til å gå til haldeplassen.",
+      nearby: "I nærleiken", locationLabel: "Posisjon", radiusLabel: "Søkjeradius",
+      nearbyCountLabel: "Tal på stasjonar",
+      nearbyHint: "Testposisjonar er for å prøve appen utan å vere der, t.d. i emulatoren. Stasjonar blir berre viste viss eitt av transportmidla over stoppar der.",
+      auto: "Auto", off: "Av", minutes: function (n) { return n + " min"; },
+      stations: function (n) { return n + " stasjonar"; }, departuresN: function (n) { return n; },
+      metres: function (m) { return m < 1000 ? m + " m" : String(m / 1000).replace(".", ",") + " km"; },
+      locations: { gps: "Min posisjon (GPS)", oslo: "Test: Oslo S", trondheim: "Test: Trondheim S", bergen: "Test: Bergen stasjon" },
+      modes: { train: "Tog", metro: "T-bane", tram: "Trikk", bus: "Buss", ferry: "Båt", other: "Anna",
+        funicular: "Kabelbane", cableway: "Taubane", air: "Fly" },
+      atLeastOneMode: "Behald minst eitt transportmiddel.",
+      saving: "Lagrar…", saved: "Lagra – klokka er oppdatert", savedNearby: "Lagra – gjeld neste gong du opnar det på klokka",
+      couldntSave: "Kunne ikkje lagre: ", noReply: "inkje svar",
+      loadFailed: "Kunne ikkje laste innstillingane. Opne appen på klokka og prøv igjen.",
+      openFromPebble: "Opne denne sida frå Pebble-appen.",
+      about: "Avgang er ein uoffisiell app laga av Kristian Willassen, og er ikkje laga av eller tilknytt Entur. Reisedata frå <a href=\"https://entur.no\">Entur</a>, lisensiert under <a href=\"https://data.norge.no/nlod/no\">Norsk lisens for offentlege data (NLOD)</a>."
     }
   };
 
   // The choices for each setting; the phone checks them again (src/pkjs/index.js).
   var CHOICES = {
-    lang: ["en", "nb"],
+    lang: ["en", "nb", "nn"],
+    scale: ["small", "normal", "large"],
     count: ["auto", 5, 8, 12],
     repeat: [0, 10, 15, 30],
     minTime: [0, 2, 5, 10],
@@ -165,7 +199,8 @@
   function choiceLabel(key, value) {
     var t = T();
     switch (key) {
-      case "lang": return value === "nb" ? "Norsk" : "English";
+      case "scale": return t.scales[value] || value;
+      case "lang": return { en: "English", nb: "Norsk bokmål", nn: "Norsk nynorsk" }[value] || value;
       case "count": return value === "auto" ? t.auto : t.departuresN(value);
       case "repeat": return value === 0 ? t.off : t.minutes(value);
       case "minTime": return value === 0 ? t.off : t.minutes(value);
@@ -193,7 +228,14 @@
   var modesEl = document.getElementById("modes");
 
   function T() {
-    return TEXT[(settings && settings.lang) || (/^(nb|nn|no)\b/i.test(navigator.language || "") ? "nb" : "en")];
+    return TEXT[(settings && settings.lang) || phoneLanguage()];
+  }
+
+  // Same rule as defaultLanguage() in src/pkjs/index.js
+  function phoneLanguage() {
+    var lang = navigator.language || "";
+    if (/^nn\b/i.test(lang)) return "nn";
+    return /^(nb|no)\b/i.test(lang) ? "nb" : "en";
   }
 
   function status(text) { statusEl.textContent = text || ""; }
@@ -231,7 +273,7 @@
 
   function renderTexts() {
     var t = T();
-    document.documentElement.lang = settings && settings.lang === "nb" ? "nb" : "en";
+    document.documentElement.lang = (settings && settings.lang) || phoneLanguage();
     Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (node) {
       node.textContent = t[node.getAttribute("data-t")];
     });
@@ -326,7 +368,7 @@
       if (!r || !r.ok) return status(T().couldntSave + ((r && r.error) || T().noReply));
       settings = r.settings;
       render();
-      status(key === "lang" ? T().saved : T().savedNearby);
+      status(key === "lang" || key === "scale" ? T().saved : T().savedNearby);
     });
   }
 

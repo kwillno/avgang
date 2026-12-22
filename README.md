@@ -4,7 +4,7 @@ Real-time departures from your favourite and nearby public-transport stations
 across Norway, for Pebble: train, metro, tram, bus and ferry, with each line's
 colour and brand (Ruter, AtB, Skyss, Vy …). In the settings page you pick
 favourites, transport types, how many departures and nearby stations to show,
-and English or Norwegian. Unofficial, not affiliated with Entur.
+and English, Norwegian Bokmål or Nynorsk. Unofficial, not affiliated with Entur.
 
 A Pebble Alloy project: JavaScript on the watch (Moddable XS) plus
 PebbleKit JS on the phone. Departures, nearby stations and station search come
@@ -37,7 +37,7 @@ wscript                        Build rules — usually no need to edit
 ```
 
 Open the settings page in the emulator with `pebble emu-app-config --emulator emery`.
-It picks favourites, the language (English/Norwegian) and what is shown: transport
+It picks favourites, the language (English, Bokmål or Nynorsk), the text size on the watch, and what is shown: transport
 types, number of departures, repeat and minimum-time filters, and the Nearby
 location, radius and number of stations.
 The emulator's GPS position is outside Norway, so pick a test location there for

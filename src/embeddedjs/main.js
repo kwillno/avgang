@@ -41,6 +41,16 @@ const TEXTS = {
 		now: "nå", min: "min", platform: "Spor", stop: "Plf.", scheduled: "rutetid",
 		decimal: ",",
 	},
+	nn: {
+		nearby: "I nærleiken", nearbySub: "Stasjonar nær deg",
+		loadingFavorites: "Lastar favorittar…", findingStations: "Finn stasjonar…",
+		loadingDepartures: "Lastar avgangar…", updating: "Oppdaterer…",
+		noStations: "Ingen stasjonar i nærleiken", noDepartures: "Ingen avgangar",
+		addFavorites: "Legg til favorittar i Innstillingar", updated: "Oppdatert",
+		phoneTimeout: "Telefonen svarar ikkje", badData: "Feil data frå telefonen",
+		now: "no", min: "min", platform: "Spor", stop: "Plf.", scheduled: "rutetid",
+		decimal: ",",
+	},
 };
 
 let text = TEXTS[localStorage.getItem(LANG_KEY)] ?? TEXTS.en;
@@ -229,8 +239,10 @@ function receive(command, arg, data, error) {
 	}
 
 	if (command === "config") {
-		if (parsed)
+		if (parsed) {
+			setScale(parsed.scale);
 			setLanguage(parsed.lang);
+		}
 		draw();
 		return;
 	}
@@ -295,10 +307,45 @@ const render = new Poco(screen);
 const round = render.width === render.height;	// gabbro is round
 const inset = round ? Math.round(render.width * 0.11) : 0;
 
-const headerFont = new render.Font("Gothic-Bold", 24);
-const titleFont = new render.Font("Gothic-Bold", 18);
-const subFont = new render.Font("Gothic-Regular", 14);
-const badgeFont = new render.Font("Gothic-Bold", 18);
+// Text size, picked in Settings ("scale"), sent by the phone with the language
+// and cached like it. Everything that depends on it is set by applyScale().
+const SCALE_KEY = "scale";
+const LAYOUTS = {
+	//         fonts (size)                    row   title/sub y  badge h   header/footer h (rect, round)
+	small:  { header: 18, title: 14, sub: 14, row: 30, subY: 14, badge: 18, headerH: [24, 44], footerH: [18, 40] },
+	normal: { header: 24, title: 18, sub: 14, row: 36, subY: 18, badge: 22, headerH: [30, 48], footerH: [18, 40] },
+	large:  { header: 28, title: 24, sub: 18, row: 43, subY: 22, badge: 28, headerH: [34, 52], footerH: [22, 44] },
+};
+
+let headerFont, titleFont, subFont, badgeFont;
+let HEADER_H, FOOTER_H, ROW_H, SUB_Y, BADGE_H, scale;
+
+function applyScale(name) {
+	const l = LAYOUTS[name];
+	if (!l || name === scale)
+		return;
+	scale = name;
+	headerFont = new render.Font("Gothic-Bold", l.header);
+	titleFont = new render.Font("Gothic-Bold", l.title);
+	subFont = new render.Font("Gothic-Regular", l.sub);
+	badgeFont = new render.Font("Gothic-Bold", l.title);
+	ROW_H = l.row;
+	SUB_Y = l.subY;
+	BADGE_H = l.badge;
+	HEADER_H = l.headerH[round ? 1 : 0];
+	FOOTER_H = l.footerH[round ? 1 : 0];
+}
+
+function setScale(name) {
+	if (!LAYOUTS[name])
+		return;
+	applyScale(name);
+	try {
+		localStorage.setItem(SCALE_KEY, name);
+	} catch {}
+}
+
+applyScale(LAYOUTS[localStorage.getItem(SCALE_KEY)] ? localStorage.getItem(SCALE_KEY) : "normal");
 
 const white = render.makeColor(255, 255, 255);
 const black = render.makeColor(0, 0, 0);
@@ -334,9 +381,6 @@ function stopLabel(d) {
 	return (d.mode === "train" || d.mode === "metro") ? `${text.platform} ${d.plat}` : `${text.stop} ${d.plat}`;
 }
 
-const HEADER_H = round ? 48 : 30;
-const FOOTER_H = round ? 40 : 18;
-const ROW_H = 36;
 const EDGE_H = 24;	// top/bottom margin on round screens without header/footer
 const PAD = 6;
 
@@ -426,7 +470,7 @@ function drawStation(item, kind, y, selected) {
 	const w = render.width - 2 * x;
 	const sub = kind === "nearby" ? `${distance(item.dist)} · ${item.modes}` : item.modes;
 	render.drawText(fit(item.name, titleFont, w), titleFont, selected ? white : black, x, y + 1, w);
-	render.drawText(fit(sub, subFont, w), subFont, selected ? white : gray, x, y + 18, w);
+	render.drawText(fit(sub, subFont, w), subFont, selected ? white : gray, x, y + SUB_Y, w);
 }
 
 function drawDeparture(d, y, selected) {
@@ -434,8 +478,8 @@ function drawDeparture(d, y, selected) {
 	const right = render.width - inset - PAD;
 
 	// Line badge in the line's own colour, else the mode's
-	const badgeW = Math.max(30, render.getTextWidth(d.line, badgeFont) + 8);
-	const badgeH = 22;
+	const badgeW = Math.max(BADGE_H + 8, render.getTextWidth(d.line, badgeFont) + 8);
+	const badgeH = BADGE_H;
 	const by = y + ((ROW_H - badgeH) >> 1);
 	const fill = d.col ? hexColor(d.col) : (MODE_COLORS[d.mode] || gray);
 	const ink = d.col && d.tcol ? hexColor(d.tcol) : white;
@@ -458,7 +502,7 @@ function drawDeparture(d, y, selected) {
 	if (!d.rt)
 		parts.push(text.scheduled);
 	const detail = parts.filter(Boolean).join(" · ");
-	render.drawText(fit(detail, subFont, right - tx), subFont, selected ? white : gray, tx, y + 18, right - tx);
+	render.drawText(fit(detail, subFont, right - tx), subFont, selected ? white : gray, tx, y + SUB_Y, right - tx);
 }
 
 // ---------------------------------------------------------------------------
