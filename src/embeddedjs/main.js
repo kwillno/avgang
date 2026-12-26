@@ -15,6 +15,7 @@ import Message from "pebble/message";
 const PHONE_TIMEOUT = 15000;	// ms before a request is reported as failed
 const FAVORITES_KEY = "favorites";
 const LANG_KEY = "lang";
+const LOCATION_KEY = "location";
 
 // ---------------------------------------------------------------------------
 // Texts. The language is picked in Settings; the phone sends it as "config"
@@ -27,6 +28,7 @@ const TEXTS = {
 		loadingDepartures: "Loading departures…", updating: "Updating…",
 		noStations: "No stations nearby", noDepartures: "No upcoming departures",
 		addFavorites: "Add favourites in Settings", updated: "Updated",
+		noStationsHome: "Choose stations in Settings, or allow location to see stations near you",
 		phoneTimeout: "Phone not responding", badData: "Bad data from phone",
 		now: "now", min: "min", platform: "Pl.", stop: "Stop", scheduled: "sched.",
 		decimal: ".",
@@ -37,6 +39,7 @@ const TEXTS = {
 		loadingDepartures: "Laster avganger…", updating: "Oppdaterer…",
 		noStations: "Ingen stasjoner i nærheten", noDepartures: "Ingen avganger",
 		addFavorites: "Legg til favoritter i Innstillinger", updated: "Oppdatert",
+		noStationsHome: "Velg stasjoner i Innstillinger, eller tillat posisjon for å se stasjoner nær deg",
 		phoneTimeout: "Telefonen svarer ikke", badData: "Feil data fra telefonen",
 		now: "nå", min: "min", platform: "Spor", stop: "Plf.", scheduled: "rutetid",
 		decimal: ",",
@@ -47,6 +50,7 @@ const TEXTS = {
 		loadingDepartures: "Lastar avgangar…", updating: "Oppdaterer…",
 		noStations: "Ingen stasjonar i nærleiken", noDepartures: "Ingen avgangar",
 		addFavorites: "Legg til favorittar i Innstillingar", updated: "Oppdatert",
+		noStationsHome: "Vel stasjonar i Innstillingar, eller tillat posisjon for å sjå stasjonar nær deg",
 		phoneTimeout: "Telefonen svarar ikkje", badData: "Feil data frå telefonen",
 		now: "no", min: "min", platform: "Spor", stop: "Plf.", scheduled: "rutetid",
 		decimal: ",",
@@ -62,9 +66,27 @@ function setLanguage(lang) {
 	try {
 		localStorage.setItem(LANG_KEY, lang);
 	} catch {}
+	refreshHome();	// the "Nearby stations" row
+}
+
+// Whether the phone may use location (the Location permission is optional).
+// Without it there is no "Nearby stations" row. Sent with "config" and cached.
+let locationAllowed = localStorage.getItem(LOCATION_KEY) !== "false";
+
+function setLocationAllowed(allowed) {
+	if (typeof allowed !== "boolean" || allowed === locationAllowed)
+		return;
+	locationAllowed = allowed;
+	try {
+		localStorage.setItem(LOCATION_KEY, String(allowed));
+	} catch {}
+	refreshHome();
+}
+
+function refreshHome() {
 	for (const screen of stack)
 		if (screen.kind === "home")
-			setFavorites(screen, screen.favorites);	// the "Nearby stations" row
+			setFavorites(screen, screen.favorites);
 }
 
 // ---------------------------------------------------------------------------
@@ -82,7 +104,7 @@ function homeScreen() {
 		title: null,	// no header: the user knows which app they opened
 		items: [],
 		selected: 0,
-		emptyText: "",
+		emptyText: "noStationsHome",	// no favourites and no location
 		loadingText: "loadingFavorites",
 	};
 	setFavorites(screen, loadCachedFavorites());
@@ -90,13 +112,13 @@ function homeScreen() {
 }
 
 function setFavorites(screen, favorites) {
-	const items = [{ type: "nearby", name: text.nearby, modes: text.nearbySub }];
+	const items = locationAllowed ? [{ type: "nearby", name: text.nearby, modes: text.nearbySub }] : [];
 	for (const s of favorites)
 		items.push({ type: "station", id: s.id, name: s.name, modes: s.modes });
 	screen.items = items;
 	screen.favorites = favorites;
 	screen.favoriteCount = favorites.length;
-	screen.selected = Math.min(screen.selected, items.length - 1);
+	screen.selected = Math.max(0, Math.min(screen.selected, items.length - 1));
 }
 
 function nearbyScreen() {
@@ -242,6 +264,7 @@ function receive(command, arg, data, error) {
 		if (parsed) {
 			setScale(parsed.scale);
 			setLanguage(parsed.lang);
+			setLocationAllowed(parsed.location);
 		}
 		draw();
 		return;
@@ -389,8 +412,8 @@ function footerText(screen) {
 		return screen.error;
 	if (screen.loading && screen.items.length)
 		return screen.kind === "home" ? text[screen.loadingText] : text.updating;
-	if (screen.kind === "home" && !screen.loading && !screen.favoriteCount)
-		return text.addFavorites;
+	if (screen.kind === "home" && !screen.loading && !screen.favoriteCount && screen.items.length)
+		return text.addFavorites;	// only "Nearby stations" is listed
 	if (screen.kind === "departures" && screen.updated)
 		return `${text.updated} ${screen.updated}`;
 	return "";
@@ -404,6 +427,23 @@ function fit(text, font, width) {
 	while (n > 1 && render.getTextWidth(text.slice(0, n).trimEnd() + "…", font) > width)
 		n--;
 	return text.slice(0, n).trimEnd() + "…";
+}
+
+// Break text into lines that fit in width (a word too long is shortened by fit()).
+function wrap(text, font, width) {
+	const lines = [];
+	let line = "";
+	for (const word of text.split(" ")) {
+		const next = line ? line + " " + word : word;
+		if (line && render.getTextWidth(next, font) > width) {
+			lines.push(line);
+			line = word;
+		} else
+			line = next;
+	}
+	if (line)
+		lines.push(line);
+	return lines;
 }
 
 function drawCentered(text, font, color, y, x = 0, width = render.width) {
@@ -433,8 +473,10 @@ function draw() {
 	if (!screen.items.length) {
 		// Loading / error / empty state
 		const status = screen.loading ? text[screen.loadingText] : (screen.error || text[screen.emptyText] || "");
-		drawCentered(status, titleFont, gray, listTop + ((listH - titleFont.height) >> 1),
-			inset + PAD, render.width - 2 * (inset + PAD));
+		const x = inset + PAD;
+		const lines = wrap(status, titleFont, render.width - 2 * x);
+		const y = listTop + ((listH - lines.length * titleFont.height) >> 1);
+		lines.forEach((line, i) => drawCentered(line, titleFont, gray, y + i * titleFont.height, x, render.width - 2 * x));
 	} else {
 		const visible = Math.max(1, Math.floor(listH / ROW_H));
 		const count = screen.items.length;

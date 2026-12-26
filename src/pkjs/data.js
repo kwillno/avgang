@@ -16,6 +16,8 @@
 //              "authority": Ruter, AtB, Skyss, Vy …); col / tcol = line colour and text colour as
 //              "RRGGBB" (missing when the line has none, e.g. most AtB/Skyss lines)
 //
+//   locationAllowed() → boolean (false when the user refused the Location permission)
+//
 // Failures reject with an Error whose `code` is one of ERRORS below.
 
 // Entur asks every client to identify itself: "<company>-<application>".
@@ -29,8 +31,13 @@ var REQUEST_TIMEOUT = 10000; // ms; the watch gives up after 15 s
 // "Nearby" there, set a fixed position here, e.g. { lat: 59.9134, lon: 10.7433 }
 // (Stortinget). Must be null in anything you commit or publish.
 var DEBUG_POSITION = null;
+// Developer aid: the emulator always grants location, so set this to true to
+// test how the app behaves when the user has refused the Location permission.
+// Must be false in anything you commit or publish.
+var DEBUG_LOCATION_DENIED = false;
 
-var ERRORS = ["outside", "location", "network", "timeout", "entur", "station"];
+// "denied": the user has not allowed the app to use location.
+var ERRORS = ["outside", "location", "denied", "network", "timeout", "entur", "station"];
 exports.ERRORS = ERRORS;
 
 function fail(code) {
@@ -149,19 +156,32 @@ exports.getStation = function (id) {
 // ---------------------------------------------------------------------------
 // Nearby
 
-// The phone's position (GPS)
-function position() {
+var PERMISSION_DENIED = 1; // PositionError.PERMISSION_DENIED
+
+// The phone's position (GPS). Rejects with "denied" when the user has not
+// allowed location, else "location" (no fix, timeout …).
+function position(maximumAge) {
+  if (DEBUG_LOCATION_DENIED) return Promise.reject(fail("denied"));
   if (DEBUG_POSITION) return Promise.resolve(DEBUG_POSITION);
-  if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.reject(fail("location"));
+  if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.reject(fail("denied"));
   return new Promise(function (resolve, reject) {
     navigator.geolocation.getCurrentPosition(function (pos) {
       resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude });
     }, function (err) {
-      console.log("Geolocation failed: " + (err && err.message));
-      reject(fail("location"));
-    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+      console.log("Geolocation failed: " + (err && (err.message || err.code)));
+      reject(fail(err && err.code === PERMISSION_DENIED ? "denied" : "location"));
+    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: maximumAge || 60000 });
   });
 }
+
+// Whether the app may use location: resolves false only when the user has
+// refused it (no fix or a timeout still counts as allowed). There is no way
+// to ask without trying, so this asks for a position, accepting an old one.
+exports.locationAllowed = function () {
+  return position(24 * 60 * 60 * 1000).then(function () { return true; }, function (err) {
+    return err.code !== "denied";
+  });
+};
 
 // The closest stations, nearest first.
 //   opts: { radius (m), count, modes (enabled groups, see MODE_GROUPS) }

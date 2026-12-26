@@ -6,14 +6,16 @@
 //                  { COMMAND, ARG?, ERROR }  ERROR is a message for the user
 //
 // Commands:
-//   config                  → { lang, scale }          lang: "en", "nb" (bokmål) or "nn" (nynorsk);
-//                                                      scale (text size): "small", "normal" or "large"
+//   config                  → { lang, scale, location } lang: "en", "nb" (bokmål) or "nn" (nynorsk);
+//                                                      scale (text size): "small", "normal" or "large";
+//                                                      location: false when the user refused the
+//                                                      Location permission (the watch hides Nearby)
 //   favorites               → [{ id, name, modes }]    modes as text, e.g. "Metro · Bus"
 //   nearby                  → [{ id, name, modes, dist }]
 //   departures  ARG=stopId  → [{ line, dest, plat, mode, t, c, rt, brand, col?, tcol? }]
 //
 // The phone also pushes "config" and "favorites" unasked when they change in
-// Settings. Text for the user (mode names, errors) is in the user's language.
+// Settings, and "config" when it finds that the Location permission changed. Text for the user (mode names, errors) is in the user's language.
 //
 // Data comes from Entur via ./data.
 
@@ -21,6 +23,7 @@ var data = require("./data");
 
 var FAVORITES_KEY = "favorites";
 var SETTINGS_KEY = "settings";
+var LOCATION_KEY = "locationAllowed"; // last known answer, so "config" needs no wait
 // New users start with one example favourite; they pick their own in Settings.
 var DEFAULT_FAVORITES = [
   { id: "NSR:StopPlace:4029", name: "Stortinget", city: "Oslo", modes: ["metro"] }
@@ -93,6 +96,7 @@ var TEXT = {
     modes: { train: "Train", metro: "Metro", tram: "Tram", bus: "Bus", ferry: "Ferry",
       funicular: "Funicular", cableway: "Cable car", air: "Plane" },
     errors: { outside: "You're outside Norway", location: "Location unavailable",
+      denied: "Location not allowed",
       network: "No connection", timeout: "Entur not responding", entur: "Entur error",
       station: "Unknown station", unknown: "Something went wrong" }
   },
@@ -100,6 +104,7 @@ var TEXT = {
     modes: { train: "Tog", metro: "T-bane", tram: "Trikk", bus: "Buss", ferry: "Båt",
       funicular: "Kabelbane", cableway: "Taubane", air: "Fly" },
     errors: { outside: "Du er utenfor Norge", location: "Finner ikke posisjonen",
+      denied: "Posisjon er ikke tillatt",
       network: "Ingen forbindelse", timeout: "Entur svarer ikke", entur: "Feil fra Entur",
       station: "Ukjent stasjon", unknown: "Noe gikk galt" }
   },
@@ -107,6 +112,7 @@ var TEXT = {
     modes: { train: "Tog", metro: "T-bane", tram: "Trikk", bus: "Buss", ferry: "Båt",
       funicular: "Kabelbane", cableway: "Taubane", air: "Fly" },
     errors: { outside: "Du er utanfor Noreg", location: "Finn ikkje posisjonen",
+      denied: "Posisjon er ikkje tillaten",
       network: "Inga tilkopling", timeout: "Entur svarar ikkje", entur: "Feil frå Entur",
       station: "Ukjend stasjon", unknown: "Noko gjekk gale" }
   }
@@ -274,10 +280,35 @@ function pickDepartures(all, settings) {
   return picked;
 }
 
+// ---------------------------------------------------------------------------
+// Location permission. It is optional (package.json): without it the watch
+// hides "Nearby stations". The user can change it at any time in the Pebble
+// app, so it is checked whenever the watch asks for config, and the watch is
+// told when the answer changes.
+
+function locationAllowed() {
+  return localStorage.getItem(LOCATION_KEY) !== "false";
+}
+
+function setLocationAllowed(allowed) {
+  if (allowed === locationAllowed()) return;
+  localStorage.setItem(LOCATION_KEY, String(allowed));
+  send({ COMMAND: "config", DATA: JSON.stringify(configData()) });
+}
+
+function checkLocation() {
+  data.locationAllowed().then(setLocationAllowed);
+}
+
+function configData() {
+  var s = loadSettings();
+  return { lang: s.lang, scale: s.scale, location: locationAllowed() };
+}
+
 var commands = {
   config: function () {
-    var s = loadSettings();
-    return { lang: s.lang, scale: s.scale };
+    setTimeout(checkLocation, 0); // answer now with the last known value
+    return configData();
   },
   favorites: function () {
     return getFavorites().then(favoritesForWatch);
@@ -286,7 +317,11 @@ var commands = {
     var s = loadSettings();
     return data.getNearby({ radius: s.radius, count: s.nearbyCount, modes: s.modes })
       .then(function (list) {
+        setLocationAllowed(true);
         return list.map(function (n) { n.modes = modeText(n.modes); return n; });
+      }, function (err) {
+        if (err && err.code === "denied") setLocationAllowed(false);
+        throw err;
       });
   },
   departures: function (stopId) {
@@ -356,7 +391,7 @@ Pebble.addEventListener("configmessage", function (e) {
   } else if (msg.type === "setSettings" && msg.settings) {
     var changed = saveSettings(msg.settings);
     if (changed.indexOf("lang") >= 0 || changed.indexOf("scale") >= 0)
-      send({ COMMAND: "config", DATA: JSON.stringify(commands.config()) });
+      send({ COMMAND: "config", DATA: JSON.stringify(configData()) });
     if (changed.indexOf("lang") >= 0) {
       // The favourites' mode names change language too
       getFavorites().then(function (list) {

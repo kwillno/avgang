@@ -39,8 +39,9 @@
   .modes input { margin: 0; accent-color: var(--accent); }
   .modes-title { padding: 12px 12px 0; }
   .hint { margin: 6px 16px 0; color: var(--muted); font-size: 13px; }
-  .about { margin: 28px 16px 12px; }
-  .about a { color: var(--accent); }
+  .about { margin-top: 28px; }
+  #privacy a, #about a { color: var(--accent); }
+  #about { margin-bottom: 12px; }
   #status { position: sticky; bottom: 0; text-align: center; padding: 10px; font-size: 14px; color: var(--muted); background: var(--bg); min-height: 1em; }
 </style>
 </head>
@@ -80,7 +81,8 @@
 </div>
 <p class="hint" data-t="nearbyHint"></p>
 
-<p class="hint about" id="about"></p>
+<p class="hint about" id="privacy"></p>
+<p class="hint" id="about"></p>
 
 <div id="status"></div>
 
@@ -117,6 +119,7 @@
       couldntSave: "Couldn't save: ", noReply: "no reply",
       loadFailed: "Couldn't load settings. Open the app on your watch and try again.",
       openFromPebble: "Open this page from the Pebble app.",
+      privacy: "The app connects to only one service: Entur's open API (<a href=\"https://developer.entur.org\">api.entur.io</a>). It is used to search for stations, find nearby stations and get departures. Nothing is sent anywhere else, and your favourites and settings are stored only on your phone and watch.",
       about: "Avgang is an unofficial app by Kristian Willassen and is not made by or affiliated with Entur. Travel data from <a href=\"https://entur.no\">Entur</a>, licensed under the <a href=\"https://data.norge.no/nlod/en\">Norwegian Licence for Open Government Data (NLOD)</a>."
     },
     nb: {
@@ -146,6 +149,7 @@
       couldntSave: "Kunne ikke lagre: ", noReply: "intet svar",
       loadFailed: "Kunne ikke laste innstillingene. Åpne appen på klokken og prøv igjen.",
       openFromPebble: "Åpne denne siden fra Pebble-appen.",
+      privacy: "Appen kobler seg bare til én tjeneste: Enturs åpne API (<a href=\"https://developer.entur.org\">api.entur.io</a>). Det brukes til å søke etter stasjoner, finne stasjoner i nærheten og hente avganger. Ingenting sendes noe annet sted, og favorittene og innstillingene dine lagres bare på telefonen og klokka.",
       about: "Avgang er en uoffisiell app laget av Kristian Willassen, og er ikke laget av eller tilknyttet Entur. Reisedata fra <a href=\"https://entur.no\">Entur</a>, lisensiert under <a href=\"https://data.norge.no/nlod/no\">Norsk lisens for offentlige data (NLOD)</a>."
     },
     nn: {
@@ -175,6 +179,7 @@
       couldntSave: "Kunne ikkje lagre: ", noReply: "inkje svar",
       loadFailed: "Kunne ikkje laste innstillingane. Opne appen på klokka og prøv igjen.",
       openFromPebble: "Opne denne sida frå Pebble-appen.",
+      privacy: "Appen koplar seg berre til éi teneste: det opne API-et til Entur (<a href=\"https://developer.entur.org\">api.entur.io</a>). Det blir brukt til å søkje etter stasjonar, finne stasjonar i nærleiken og hente avgangar. Ingenting blir sendt nokon annan stad, og favorittane og innstillingane dine blir lagra berre på telefonen og klokka.",
       about: "Avgang er ein uoffisiell app laga av Kristian Willassen, og er ikkje laga av eller tilknytt Entur. Reisedata frå <a href=\"https://entur.no\">Entur</a>, lisensiert under <a href=\"https://data.norge.no/nlod/no\">Norsk lisens for offentlege data (NLOD)</a>."
     }
   };
@@ -272,6 +277,7 @@
       node.textContent = t[node.getAttribute("data-t")];
     });
     searchEl.placeholder = t.searchPlaceholder;
+    document.getElementById("privacy").innerHTML = t.privacy;
     document.getElementById("about").innerHTML = t.about;
   }
 
